@@ -226,7 +226,7 @@ export default function TradePage() {
             </TabsList>
           </Tabs>
           
-          <div className="overflow-y-auto h-[calc(100vh-300px)]">
+          <div className="overflow-y-auto h-[calc(100vh-200px)]">
             <div className="sticky top-0 bg-[#12161C] p-2 border-b border-[#2B2F36] text-xs text-[#848E9C] grid grid-cols-12">
               <div className="col-span-5">Pair</div>
               <div className="col-span-4 text-right">Price</div>
@@ -234,7 +234,7 @@ export default function TradePage() {
             </div>
             
             <div className="divide-y divide-[#2B2F36] text-sm">
-              {filteredCountries.map((c) => (
+              {filteredCountries.slice(0, 1000).map((c) => (
                 <button 
                   key={c.countryCode}
                   onClick={() => setLocation(`/trade/${c.countryCode}`)}
@@ -256,6 +256,10 @@ export default function TradePage() {
                   </div>
                 </button>
               ))}
+            </div>
+            
+            <div className="text-center p-2 text-xs text-muted-foreground border-t border-[#2B2F36]">
+              Toplam {filteredCountries.length} ülke listeleniyor
             </div>
           </div>
         </div>
