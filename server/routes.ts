@@ -132,25 +132,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/price-history/:countryCode", async (req, res) => {
     try {
       const { countryCode } = req.params;
+      const timeframe = req.query.timeframe as string || "1m";
       
       if (!countryCode) {
         return res.status(400).json({ message: "Country code is required" });
       }
       
-      // Import'ları direkt tanımlayarak kullanıyoruz
-      const { generatePriceHistoryForCountry } = await import('./news-analyzer');
-      const { getPriceHistoryForCountry, savePriceHistoryForCountry } = await import('./news-analyzer-utils');
+      // Önce OHLCV verilerini getir
+      let ohlcvData = await storage.getOhlcvDataForCountry(countryCode, timeframe, 100);
       
-      // Fiyat geçmişi ver
-      let priceHistory = getPriceHistoryForCountry(countryCode);
-      
-      // Eğer fiyat geçmişi yoksa, oluştur ve kaydet
-      if (!priceHistory || priceHistory.length === 0) {
-        priceHistory = generatePriceHistoryForCountry(countryCode);
-        await savePriceHistoryForCountry(countryCode, priceHistory);
+      // OHLCV verileri varsa, TradingView formatına dönüştür
+      if (ohlcvData && ohlcvData.length > 0) {
+        const priceHistory = ohlcvData.map(data => ({
+          time: Math.floor(new Date(data.timestamp).getTime() / 1000),
+          open: parseFloat(data.open),
+          high: parseFloat(data.high),
+          low: parseFloat(data.low),
+          close: parseFloat(data.close),
+          volume: data.volume
+        }));
+        
+        return res.status(200).json(priceHistory);
+      } else {
+        // OHLCV verileri yoksa, geçici verileri kullan
+        const { generatePriceHistoryForCountry } = await import('./news-analyzer');
+        const { getPriceHistoryForCountry, savePriceHistoryForCountry } = await import('./news-analyzer-utils');
+        
+        // Fiyat geçmişi ver
+        let priceHistory = getPriceHistoryForCountry(countryCode);
+        
+        // Eğer fiyat geçmişi yoksa, oluştur ve kaydet
+        if (!priceHistory || priceHistory.length === 0) {
+          priceHistory = generatePriceHistoryForCountry(countryCode);
+          await savePriceHistoryForCountry(countryCode, priceHistory);
+        }
+        
+        return res.status(200).json(priceHistory);
       }
-      
-      return res.status(200).json(priceHistory);
     } catch (error) {
       console.error("Error fetching price history:", error);
       return res.status(500).json({ message: "Error fetching price history" });
@@ -367,7 +385,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-
+  // OHLCV data endpoint
+  app.post("/api/ohlcv", async (req, res) => {
+    try {
+      const { countryCode, open, high, low, close, volume, timeframe = "1m" } = req.body;
+      
+      if (!countryCode || !open || !high || !low || !close || volume === undefined) {
+        return res.status(400).json({ message: "Missing required OHLCV data fields" });
+      }
+      
+      const ohlcvData = {
+        countryCode,
+        open: open.toString(),
+        high: high.toString(),
+        low: low.toString(),
+        close: close.toString(),
+        volume: Number(volume),
+        timeframe,
+        timestamp: new Date()
+      };
+      
+      const result = await storage.addOhlcvData(ohlcvData);
+      return res.status(201).json(result);
+    } catch (error) {
+      console.error("Error adding OHLCV data:", error);
+      return res.status(500).json({ message: "Error adding OHLCV data" });
+    }
+  });
+  
+  // Get latest OHLCV data for a country
+  app.get("/api/ohlcv/latest/:countryCode", async (req, res) => {
+    try {
+      const { countryCode } = req.params;
+      const timeframe = req.query.timeframe as string || "1m";
+      
+      if (!countryCode) {
+        return res.status(400).json({ message: "Country code is required" });
+      }
+      
+      const latestData = await storage.getLatestOhlcvDataForCountry(countryCode, timeframe);
+      
+      if (!latestData) {
+        return res.status(404).json({ message: "No OHLCV data found for this country" });
+      }
+      
+      return res.status(200).json(latestData);
+    } catch (error) {
+      console.error("Error fetching latest OHLCV data:", error);
+      return res.status(500).json({ message: "Error fetching latest OHLCV data" });
+    }
+  });
   
   // Affiliate system routes
   

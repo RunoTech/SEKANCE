@@ -2,6 +2,7 @@ import { mysqlTable, varchar, int, decimal, boolean, timestamp, text, index, uni
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import session from "express-session";
+import { sql } from "drizzle-orm";
 
 // Users table
 export const users = mysqlTable("users", {
@@ -210,6 +211,24 @@ export const socialLinks = mysqlTable("social_links", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// OHLCV Data for charts
+export const ohlcvData = mysqlTable("ohlcv_data", {
+  id: int("id").autoincrement().primaryKey(),
+  countryCode: varchar("country_code", { length: 10 }).notNull().references(() => countryShares.countryCode),
+  timestamp: timestamp("timestamp").notNull(),
+  open: decimal("open", { precision: 10, scale: 2 }).notNull(),
+  high: decimal("high", { precision: 10, scale: 2 }).notNull(),
+  low: decimal("low", { precision: 10, scale: 2 }).notNull(),
+  close: decimal("close", { precision: 10, scale: 2 }).notNull(),
+  volume: int("volume").notNull(),
+  timeframe: varchar("timeframe", { length: 10 }).notNull().default("1m"), // 1m, 5m, 15m, 1h, 4h, 1d
+}, (table) => {
+  return {
+    countryTimeIdx: index("country_time_idx").on(table.countryCode, table.timestamp),
+    countryTimeframeIdx: index("country_timeframe_idx").on(table.countryCode, table.timeframe),
+  };
+});
+
 export const insertSiteSettingsSchema = createInsertSchema(siteSettings).omit({
   id: true,
   createdAt: true,
@@ -228,6 +247,10 @@ export const insertSocialLinksSchema = createInsertSchema(socialLinks).omit({
   updatedAt: true,
 });
 
+export const insertOhlcvDataSchema = createInsertSchema(ohlcvData).omit({
+  id: true,
+});
+
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type InsertSiteSetting = z.infer<typeof insertSiteSettingsSchema>;
 
@@ -236,6 +259,9 @@ export type InsertFooterLink = z.infer<typeof insertFooterLinksSchema>;
 
 export type SocialLink = typeof socialLinks.$inferSelect;
 export type InsertSocialLink = z.infer<typeof insertSocialLinksSchema>;
+
+export type OhlcvData = typeof ohlcvData.$inferSelect;
+export type InsertOhlcvData = z.infer<typeof insertOhlcvDataSchema>;
 
 // Login type
 export type LoginCredentials = Pick<InsertUser, "username" | "password">;

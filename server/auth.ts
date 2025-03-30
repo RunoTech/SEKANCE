@@ -6,7 +6,14 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
-import createMemoryStore from "memorystore";
+
+// Type declaration for express-mysql-session
+declare module "express-mysql-session" {
+  import session from "express-session";
+  function mysqlSession(options: session.SessionOptions): session.Store;
+  export = mysqlSession;
+}
+import mysqlSession from "express-mysql-session";
 
 declare global {
   namespace Express {
@@ -15,7 +22,9 @@ declare global {
 }
 
 const scryptAsync = promisify(scrypt);
-const MemoryStore = createMemoryStore(session);
+
+// MySQL oturum deposu oluştur
+const MySQLStore = mysqlSession(session);
 
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
@@ -33,16 +42,37 @@ async function comparePasswords(supplied: string, stored: string) {
 export function setupAuth(app: Express) {
   const sessionSecret = process.env.SESSION_SECRET || "sekance-secure-session-secret";
   
+  // MySQL oturum deposu yapılandırması
+  const sessionStore = new MySQLStore({
+    // MySQL bağlantı bilgileri
+    host: process.env.PGHOST,
+    port: parseInt(process.env.PGPORT || "3306"),
+    user: process.env.PGUSER,
+    password: process.env.PGPASSWORD,
+    database: process.env.PGDATABASE,
+    // Oturum ayarları
+    clearExpired: true,
+    checkExpirationInterval: 900000,  // 15 dakikada bir süresi dolan oturumları temizle
+    expiration: 86400000,            // 24 saatte sona er
+    createDatabaseTable: true,       // Tablo yoksa oluştur
+    schema: {
+      tableName: 'sessions',
+      columnNames: {
+        session_id: 'session_id',
+        expires: 'expires',
+        data: 'data'
+      }
+    }
+  });
+  
   const sessionSettings: session.SessionOptions = {
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
-    store: new MemoryStore({
-      checkPeriod: 86400000 // Prune expired entries every 24h
-    }),
+    store: sessionStore,
     cookie: {
       secure: process.env.NODE_ENV === "production",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 1 hafta
     }
   };
 

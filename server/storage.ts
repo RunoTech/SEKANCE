@@ -10,6 +10,7 @@ import {
   siteSettings,
   footerLinks,
   socialLinks,
+  ohlcvData,
   type User, 
   type InsertUser, 
   type KycInfo, 
@@ -31,12 +32,21 @@ import {
   type FooterLink,
   type InsertFooterLink,
   type SocialLink,
-  type InsertSocialLink
+  type InsertSocialLink,
+  type OhlcvData,
+  type InsertOhlcvData
 } from "@shared/schema";
 import createMemoryStore from "memorystore";
 import session from "express-session";
 import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
+
+// Type declaration for connect-mysql
+declare module "connect-mysql" {
+  import session from "express-session";
+  function factory(options: typeof session): (options?: any) => session.Store;
+  export = factory;
+}
 import connectMySQL from "connect-mysql";
 import { eq, desc, and, inArray, sql } from 'drizzle-orm';
 
@@ -107,8 +117,13 @@ export interface IStorage {
   updateSocialLink(id: number, updates: Partial<SocialLink>): Promise<SocialLink | undefined>;
   deleteSocialLink(id: number): Promise<boolean>;
   
+  // OHLCV operations for charts
+  addOhlcvData(data: InsertOhlcvData): Promise<OhlcvData>;
+  getOhlcvDataForCountry(countryCode: string, timeframe?: string, limit?: number): Promise<OhlcvData[]>;
+  getLatestOhlcvDataForCountry(countryCode: string, timeframe?: string): Promise<OhlcvData | undefined>;
+  
   // Session store
-  sessionStore: session.SessionStore;
+  sessionStore: any;
 }
 
 // In-memory storage implementation
@@ -124,8 +139,9 @@ export class MemStorage implements IStorage {
   private siteSettingsMap: Map<string, SiteSetting>;
   private footerLinksMap: Map<number, FooterLink>;
   private socialLinksMap: Map<number, SocialLink>;
+  private ohlcvDataMap: Map<number, OhlcvData>;
   
-  sessionStore: session.SessionStore;
+  sessionStore: any;
   
   private userIdCounter: number = 1;
   private kycIdCounter: number = 1;
@@ -135,6 +151,7 @@ export class MemStorage implements IStorage {
   private newsIdCounter: number = 1;
   private affiliateCommissionIdCounter: number = 1;
   private bonusClaimIdCounter: number = 1;
+  private ohlcvDataIdCounter: number = 1;
 
   constructor() {
     this.usersMap = new Map();
@@ -148,6 +165,7 @@ export class MemStorage implements IStorage {
     this.siteSettingsMap = new Map();
     this.footerLinksMap = new Map();
     this.socialLinksMap = new Map();
+    this.ohlcvDataMap = new Map();
     
     const MemoryStore = createMemoryStore(session);
     this.sessionStore = new MemoryStore({
@@ -671,28 +689,55 @@ export class MemStorage implements IStorage {
     }
     return false;
   }
+  
+  // OHLCV operations for charts
+  async addOhlcvData(data: InsertOhlcvData): Promise<OhlcvData> {
+    const id = this.ohlcvDataIdCounter++;
+    const ohlcv: OhlcvData = {
+      ...data,
+      id
+    };
+    
+    this.ohlcvDataMap.set(id, ohlcv);
+    return ohlcv;
+  }
+  
+  async getOhlcvDataForCountry(countryCode: string, timeframe: string = "1m", limit: number = 100): Promise<OhlcvData[]> {
+    return Array.from(this.ohlcvDataMap.values())
+      .filter(data => data.countryCode === countryCode && data.timeframe === timeframe)
+      .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())
+      .slice(-limit);
+  }
+  
+  async getLatestOhlcvDataForCountry(countryCode: string, timeframe: string = "1m"): Promise<OhlcvData | undefined> {
+    const data = Array.from(this.ohlcvDataMap.values())
+      .filter(data => data.countryCode === countryCode && data.timeframe === timeframe)
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    
+    return data.length > 0 ? data[0] : undefined;
+  }
 }
 
 // MySQL Database Implementation
 export class DatabaseStorage implements IStorage {
   private db: ReturnType<typeof drizzle>;
-  sessionStore: session.SessionStore;
+  sessionStore: any;
   
   constructor() {
-    // Parse MySQL connection details from DATABASE_URL environment variable
-    let dbUrl = process.env.DATABASE_URL || 'mysql://root:password@localhost:3306/sekance';
-    
-    // Extract connection details from URL
-    const matches = dbUrl.match(/mysql:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
-    if (!matches) {
-      throw new Error('Invalid MySQL connection URL format');
-    }
-    
-    const [, dbUser, dbPass, dbHost, dbPort, dbName] = matches;
+    // Use environment variables for database connection
+    const dbHost = process.env.PGHOST || 'localhost';
+    const dbPort = process.env.PGPORT || '3306';
+    const dbUser = process.env.PGUSER || 'root';
+    const dbPass = process.env.PGPASSWORD || 'password';
+    const dbName = process.env.PGDATABASE || 'sekance';
     
     // MySQL connection pool
     const pool = mysql.createPool({
-      uri: dbUrl
+      host: dbHost,
+      port: parseInt(dbPort),
+      user: dbUser,
+      password: dbPass,
+      database: dbName
     });
     
     // Create Drizzle ORM instance
@@ -709,7 +754,7 @@ export class DatabaseStorage implements IStorage {
         database: dbName || 'sekance'
       },
       table: 'sessions'
-    }) as session.SessionStore;
+    });
   }
   
   // Implement all IStorage methods
@@ -1123,9 +1168,46 @@ export class DatabaseStorage implements IStorage {
     // Implementation would go here
     return false;
   }
+  
+  // OHLCV operations for charts
+  async addOhlcvData(data: InsertOhlcvData): Promise<OhlcvData> {
+    const result = await this.db.insert(ohlcvData).values({
+      ...data,
+      timestamp: new Date()
+    });
+    
+    const insertedId = Number(result.insertId);
+    const allData = await this.getOhlcvDataForCountry(data.countryCode, data.timeframe, 1000);
+    return allData.find(item => item.id === insertedId) as OhlcvData;
+  }
+  
+  async getOhlcvDataForCountry(countryCode: string, timeframe: string = "1m", limit: number = 100): Promise<OhlcvData[]> {
+    const result = await this.db.select()
+      .from(ohlcvData)
+      .where(and(
+        eq(ohlcvData.countryCode, countryCode),
+        eq(ohlcvData.timeframe, timeframe)
+      ))
+      .orderBy(ohlcvData.timestamp)
+      .limit(limit);
+    
+    return result as OhlcvData[];
+  }
+  
+  async getLatestOhlcvDataForCountry(countryCode: string, timeframe: string = "1m"): Promise<OhlcvData | undefined> {
+    const result = await this.db.select()
+      .from(ohlcvData)
+      .where(and(
+        eq(ohlcvData.countryCode, countryCode),
+        eq(ohlcvData.timeframe, timeframe)
+      ))
+      .orderBy(desc(ohlcvData.timestamp))
+      .limit(1);
+    
+    return result.length > 0 ? result[0] as OhlcvData : undefined;
+  }
 }
 
 // Use MemStorage for development, but in production you would switch to DatabaseStorage
-// export const storage = new MemStorage();
-// Use MemStorage for development, DatabaseStorage for production
-export const storage = new MemStorage(); // We'll implement MySQL DB soon
+// Use DatabaseStorage for production environment with MySQL DB
+export const storage = new DatabaseStorage();
