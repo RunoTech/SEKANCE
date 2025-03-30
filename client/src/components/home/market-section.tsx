@@ -23,7 +23,8 @@ export default function MarketSection() {
           const aChange = (parseFloat(a.currentPrice || "0") - parseFloat(a.previousPrice || "0")) / parseFloat(a.previousPrice || "1");
           const bChange = (parseFloat(b.currentPrice || "0") - parseFloat(b.previousPrice || "0")) / parseFloat(b.previousPrice || "1");
           return bChange - aChange;
-        });
+        })
+        .slice(0, 4);
     } 
     
     if (activeTab === 'losers') {
@@ -33,11 +34,12 @@ export default function MarketSection() {
           const aChange = (parseFloat(a.previousPrice || "0") - parseFloat(a.currentPrice || "0")) / parseFloat(a.previousPrice || "1");
           const bChange = (parseFloat(b.previousPrice || "0") - parseFloat(b.currentPrice || "0")) / parseFloat(b.previousPrice || "1");
           return bChange - aChange;
-        });
+        })
+        .slice(0, 4);
     }
 
-    // Default: all
-    return countries;
+    // Default: all (sadece ilk 4 ülke)
+    return countries.slice(0, 4);
   };
 
   const getChangePercentage = (current: string, previous: string) => {
