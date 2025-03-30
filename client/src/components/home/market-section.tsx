@@ -20,26 +20,24 @@ export default function MarketSection() {
       return [...countries]
         .filter(country => parseFloat(country.currentPrice) > parseFloat(country.previousPrice))
         .sort((a, b) => {
-          const aChange = (parseFloat(a.currentPrice) - parseFloat(a.previousPrice)) / parseFloat(a.previousPrice);
-          const bChange = (parseFloat(b.currentPrice) - parseFloat(b.previousPrice)) / parseFloat(b.previousPrice);
+          const aChange = (parseFloat(a.currentPrice || "0") - parseFloat(a.previousPrice || "0")) / parseFloat(a.previousPrice || "1");
+          const bChange = (parseFloat(b.currentPrice || "0") - parseFloat(b.previousPrice || "0")) / parseFloat(b.previousPrice || "1");
           return bChange - aChange;
-        })
-        .slice(0, 4);
+        });
     } 
     
     if (activeTab === 'losers') {
       return [...countries]
         .filter(country => parseFloat(country.currentPrice) < parseFloat(country.previousPrice))
         .sort((a, b) => {
-          const aChange = (parseFloat(a.previousPrice) - parseFloat(a.currentPrice)) / parseFloat(a.previousPrice);
-          const bChange = (parseFloat(b.previousPrice) - parseFloat(b.currentPrice)) / parseFloat(b.previousPrice);
+          const aChange = (parseFloat(a.previousPrice || "0") - parseFloat(a.currentPrice || "0")) / parseFloat(a.previousPrice || "1");
+          const bChange = (parseFloat(b.previousPrice || "0") - parseFloat(b.currentPrice || "0")) / parseFloat(b.previousPrice || "1");
           return bChange - aChange;
-        })
-        .slice(0, 4);
+        });
     }
 
     // Default: all
-    return countries.slice(0, 4);
+    return countries;
   };
 
   const getChangePercentage = (current: string, previous: string) => {

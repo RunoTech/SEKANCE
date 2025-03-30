@@ -234,7 +234,7 @@ export default function TradePage() {
             </div>
             
             <div className="divide-y divide-[#2B2F36] text-sm">
-              {filteredCountries.slice(0, 1000).map((c) => (
+              {filteredCountries.map((c) => (
                 <button 
                   key={c.countryCode}
                   onClick={() => setLocation(`/trade/${c.countryCode}`)}
