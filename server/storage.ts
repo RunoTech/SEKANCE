@@ -1209,5 +1209,5 @@ export class DatabaseStorage implements IStorage {
 }
 
 // Use MemStorage for development, but in production you would switch to DatabaseStorage
-// Use DatabaseStorage for production environment with MySQL DB
-export const storage = new DatabaseStorage();
+// For now, using MemStorage to bypass database connection issues
+export const storage = new MemStorage();
