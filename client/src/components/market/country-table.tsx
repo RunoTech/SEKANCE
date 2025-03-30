@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo } from "react";
 import { CountryShare } from "@shared/schema";
-import { ArrowUpRight, ArrowDownRight, Search } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Search, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface CountryTableProps {
   countries: CountryShare[];
@@ -18,6 +18,8 @@ export default function CountryTable({
 }: CountryTableProps) {
   const [, navigate] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 1000; // Tüm ülkelerin gösterilmesi için yüksek bir değer
   
   // Filter and sort countries
   const filteredCountries = useMemo(() => {
@@ -30,35 +32,42 @@ export default function CountryTable({
     // Then apply the tab filter
     if (filterType === 'gainers') {
       result = result.filter(country => 
-        parseFloat(country.currentPrice) > parseFloat(country.previousPrice)
+        parseFloat(country.currentPrice || "0") > parseFloat(country.previousPrice || "0")
       );
       
       result.sort((a, b) => {
-        const aChange = (parseFloat(a.currentPrice) - parseFloat(a.previousPrice)) / parseFloat(a.previousPrice);
-        const bChange = (parseFloat(b.currentPrice) - parseFloat(b.previousPrice)) / parseFloat(b.previousPrice);
+        const aChange = (parseFloat(a.currentPrice || "0") - parseFloat(a.previousPrice || "0")) / parseFloat(a.previousPrice || "1");
+        const bChange = (parseFloat(b.currentPrice || "0") - parseFloat(b.previousPrice || "0")) / parseFloat(b.previousPrice || "1");
         return bChange - aChange;
       });
     } else if (filterType === 'losers') {
       result = result.filter(country => 
-        parseFloat(country.currentPrice) < parseFloat(country.previousPrice)
+        parseFloat(country.currentPrice || "0") < parseFloat(country.previousPrice || "0")
       );
       
       result.sort((a, b) => {
-        const aChange = (parseFloat(a.previousPrice) - parseFloat(a.currentPrice)) / parseFloat(a.previousPrice);
-        const bChange = (parseFloat(b.previousPrice) - parseFloat(b.currentPrice)) / parseFloat(b.previousPrice);
+        const aChange = (parseFloat(a.previousPrice || "0") - parseFloat(a.currentPrice || "0")) / parseFloat(a.previousPrice || "1");
+        const bChange = (parseFloat(b.previousPrice || "0") - parseFloat(b.currentPrice || "0")) / parseFloat(b.previousPrice || "1");
         return bChange - aChange;
       });
     } else {
       // Default sort by market cap (price * total shares)
       result.sort((a, b) => {
-        const aMarketCap = parseFloat(a.currentPrice) * 10000000;
-        const bMarketCap = parseFloat(b.currentPrice) * 10000000;
+        const aMarketCap = parseFloat(a.currentPrice || "0") * 10000000;
+        const bMarketCap = parseFloat(b.currentPrice || "0") * 10000000;
         return bMarketCap - aMarketCap;
       });
     }
     
     return result;
   }, [countries, searchTerm, filterType]);
+  
+  // Paginate the filtered countries
+  const paginatedCountries = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredCountries.slice(startIndex, endIndex);
+  }, [filteredCountries, currentPage, itemsPerPage]);
   
   // Helper functions
   const getChangePercentage = (current: string, previous: string) => {
@@ -129,15 +138,15 @@ export default function CountryTable({
               </thead>
               <tbody>
                 {filteredCountries.map(country => {
-                  const changePercent = getChangePercentage(country.currentPrice, country.previousPrice);
-                  const isPositive = isPositiveChange(country.currentPrice, country.previousPrice);
+                  const changePercent = getChangePercentage(country.currentPrice || "0", country.previousPrice || "0");
+                  const isPositive = isPositiveChange(country.currentPrice || "0", country.previousPrice || "0");
                   
                   // Calculate market cap
-                  const marketCap = (parseFloat(country.currentPrice) * 10000000).toFixed(2);
+                  const marketCap = (parseFloat(country.currentPrice || "0") * 10000000).toFixed(2);
                   const formattedMarketCap = `$${(parseFloat(marketCap) / 1000000).toFixed(2)}M`;
                   
                   // Available shares
-                  const availableShares = parseInt(country.availableShares.toString());
+                  const availableShares = parseInt((country.availableShares || 0).toString());
                   const formattedAvailableShares = availableShares.toLocaleString();
                   
                   return (
@@ -159,7 +168,7 @@ export default function CountryTable({
                           </div>
                         </div>
                       </td>
-                      <td className="py-4 px-6 font-medium font-mono">${parseFloat(country.currentPrice).toFixed(2)}</td>
+                      <td className="py-4 px-6 font-medium font-mono">${parseFloat(country.currentPrice || "0").toFixed(2)}</td>
                       <td className="py-4 px-6">
                         <span className={`font-mono flex items-center ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
                           {isPositive ? <ArrowUpRight className="h-3 w-3 mr-1" /> : <ArrowDownRight className="h-3 w-3 mr-1" />}
@@ -189,6 +198,13 @@ export default function CountryTable({
                 })}
               </tbody>
             </table>
+          </div>
+          
+          {/* Footer showing total records */}
+          <div className="py-4 px-6 flex justify-between items-center border-t border-border">
+            <div className="text-sm text-muted-foreground">
+              Toplam {filteredCountries.length} ülke listelendi
+            </div>
           </div>
         </div>
       )}
