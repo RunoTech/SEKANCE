@@ -23,8 +23,9 @@ declare global {
 
 const scryptAsync = promisify(scrypt);
 
-// MySQL oturum deposu oluştur
-const MySQLStore = mysqlSession(session);
+// Bellek tabanlı oturum deposu kullan
+import createMemoryStore from "memorystore";
+const MemoryStore = createMemoryStore(session);
 
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
@@ -42,27 +43,9 @@ async function comparePasswords(supplied: string, stored: string) {
 export function setupAuth(app: Express) {
   const sessionSecret = process.env.SESSION_SECRET || "sekance-secure-session-secret";
   
-  // MySQL oturum deposu yapılandırması
-  const sessionStore = new MySQLStore({
-    // MySQL bağlantı bilgileri
-    host: process.env.PGHOST,
-    port: parseInt(process.env.PGPORT || "3306"),
-    user: process.env.PGUSER,
-    password: process.env.PGPASSWORD,
-    database: process.env.PGDATABASE,
-    // Oturum ayarları
-    clearExpired: true,
-    checkExpirationInterval: 900000,  // 15 dakikada bir süresi dolan oturumları temizle
-    expiration: 86400000,            // 24 saatte sona er
-    createDatabaseTable: true,       // Tablo yoksa oluştur
-    schema: {
-      tableName: 'sessions',
-      columnNames: {
-        session_id: 'session_id',
-        expires: 'expires',
-        data: 'data'
-      }
-    }
+  // Bellek tabanlı oturum deposu yapılandırması
+  const sessionStore = new MemoryStore({
+    checkPeriod: 86400000 // 24 saatte bir süresi dolan oturumları temizle
   });
   
   const sessionSettings: session.SessionOptions = {
