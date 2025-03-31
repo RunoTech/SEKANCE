@@ -4,71 +4,76 @@ import {
   useMutation,
   UseMutationResult,
 } from "@tanstack/react-query";
-import { User } from "@shared/schema";
-import { getQueryFn, apiRequest, queryClient } from "@/lib/queryClient";
+import { getQueryFn, apiRequest, queryClient } from "../../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
-// Admin user type (extended from User)
-export interface AdminUser extends User {
+// Admin kullanıcı türü
+interface AdminUser {
+  id: number;
+  username: string;
+  email: string;
   isAdmin: boolean;
-  adminRole: string;
+  adminRole: string | null;
 }
 
-// Login credentials type
-type AdminLoginCredentials = {
+// Giriş bilgileri türü
+interface AdminLoginCredentials {
   username: string;
   password: string;
-};
+}
 
-// Context type
+// Context türü
 type AdminAuthContextType = {
-  adminUser: AdminUser | null;
+  user: AdminUser | null;
   isLoading: boolean;
   error: Error | null;
   loginMutation: UseMutationResult<AdminUser, Error, AdminLoginCredentials>;
   logoutMutation: UseMutationResult<void, Error, void>;
 };
 
-// Create the context
+// Context oluştur
 export const AdminAuthContext = createContext<AdminAuthContextType | null>(null);
 
-// Provider component
+// Provider bileşeni
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-  
-  // Query to fetch current admin user
+  const [, setLocation] = useLocation();
+
+  // Admin kullanıcı bilgilerini al
   const {
-    data: adminUser,
+    data: user,
     error,
     isLoading,
-  } = useQuery<AdminUser | null>({
+  } = useQuery<AdminUser | null, Error>({
     queryKey: ["/api/admin/me"],
     queryFn: getQueryFn({ on401: "returnNull" }),
   });
-  
-  // Login mutation
+
+  // Giriş mutasyonu
   const loginMutation = useMutation({
     mutationFn: async (credentials: AdminLoginCredentials) => {
       const res = await apiRequest("POST", "/api/admin/login", credentials);
       return await res.json();
     },
-    onSuccess: (adminUser: AdminUser) => {
-      queryClient.setQueryData(["/api/admin/me"], adminUser);
+    onSuccess: (user: AdminUser) => {
+      queryClient.setQueryData(["/api/admin/me"], user);
       toast({
-        title: "Login successful",
-        description: `Welcome back, ${adminUser.username}!`,
+        title: "Giriş başarılı",
+        description: "Yönetim paneline hoş geldiniz",
       });
+      setLocation("/admin");
     },
     onError: (error: Error) => {
       toast({
-        title: "Login failed",
-        description: error.message,
+        title: "Giriş başarısız",
+        description: error.message || "Kullanıcı adı veya şifre hatalı",
         variant: "destructive",
       });
     },
   });
-  
-  // Logout mutation
+
+  // Çıkış mutasyonu
   const logoutMutation = useMutation({
     mutationFn: async () => {
       await apiRequest("POST", "/api/admin/logout");
@@ -76,24 +81,24 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     onSuccess: () => {
       queryClient.setQueryData(["/api/admin/me"], null);
       toast({
-        title: "Logged out",
-        description: "You have been successfully logged out.",
+        title: "Çıkış yapıldı",
+        description: "Başarıyla çıkış yaptınız",
       });
+      setLocation("/admin/login");
     },
     onError: (error: Error) => {
       toast({
-        title: "Logout failed",
+        title: "Çıkış yapılamadı",
         description: error.message,
         variant: "destructive",
       });
     },
   });
-  
-  // Provide the context value
+
   return (
     <AdminAuthContext.Provider
       value={{
-        adminUser: adminUser || null,
+        user: user || null,
         isLoading,
         error,
         loginMutation,
@@ -105,7 +110,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Hook to use the admin auth context
+// Hook
 export function useAdminAuth() {
   const context = useContext(AdminAuthContext);
   if (!context) {

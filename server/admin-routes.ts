@@ -1,8 +1,100 @@
-import { Express } from "express";
+import { Express, Request } from "express";
 import { isAdmin, hasRole } from "./admin-auth";
 import { storage } from "./storage";
 
 export function registerAdminRoutes(app: Express) {
+  // Admin kullanıcı bilgisi endpoint'i
+  app.get("/api/admin/me", isAdmin, (req: Request, res) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    
+    // Sadece admin kullanıcılarına izin ver
+    if (!req.user.isAdmin) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    
+    res.json(req.user);
+  });
+  
+  // Admin panel dashboard verileri endpoint'i
+  app.get("/api/admin/dashboard/stats", isAdmin, async (req, res) => {
+    try {
+      const userCount = await storage.getUserCount();
+      const countryCount = (await storage.getAllCountries()).length;
+      const transactionCount = await storage.getTransactionCount();
+      const transactionVolume = await storage.getTotalTransactionVolume();
+      const newsCount = (await storage.getLatestNews()).length;
+      
+      res.json({
+        userCount,
+        countryCount,
+        transactionCount,
+        transactionVolume,
+        newsCount
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: String(error) });
+    }
+  });
+  
+  // Son işlemler endpoint'i 
+  app.get("/api/admin/dashboard/recent-transactions", isAdmin, async (req, res) => {
+    try {
+      const transactions = await storage.getRecentTransactions(10);
+      res.json(transactions);
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: String(error) });
+    }
+  });
+  
+  // Admin giriş endpoint'i
+  app.post("/api/admin/login", async (req, res) => {
+    const { username, password } = req.body;
+    
+    try {
+      // Kullanıcıyı bul
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      
+      // Admin yetkisini kontrol et
+      if (!user.isAdmin) {
+        return res.status(403).json({ message: "Forbidden: Not an admin user" });
+      }
+      
+      // Şifreyi kontrol et
+      // Not: Bu, gerçek bir uygulama için güvenli olmayan bir şifre karşılaştırmasıdır.
+      // Gerçek uygulamalarda bcrypt gibi güvenli hash algoritmaları kullanılmalıdır.
+      if (user.password !== password) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      
+      // Session'a admin kullanıcısını kaydet
+      req.login(user, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Session error", error: String(err) });
+        }
+        
+        return res.json(user);
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: String(error) });
+    }
+  });
+  
+  // Admin çıkış endpoint'i
+  app.post("/api/admin/logout", isAdmin, (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed", error: String(err) });
+      }
+      
+      res.json({ message: "Logged out successfully" });
+    });
+  });
   // Ülke bonoları yönetimi
   app.get("/api/admin/countries", isAdmin, async (req, res) => {
     try {
@@ -115,21 +207,5 @@ export function registerAdminRoutes(app: Express) {
     }
   });
   
-  // Dashboard özet istatistikler
-  app.get("/api/admin/dashboard/stats", isAdmin, async (req, res) => {
-    try {
-      const totalUsers = await storage.getUserCount();
-      const totalTransactions = await storage.getTransactionCount();
-      const totalVolume = await storage.getTotalTransactionVolume();
-      
-      res.json({
-        totalUsers,
-        totalTransactions,
-        totalVolume,
-        countryCount: 193, // Bu değer sabit, 193 UN ülkesi
-      });
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error: error.message });
-    }
-  });
+
 }

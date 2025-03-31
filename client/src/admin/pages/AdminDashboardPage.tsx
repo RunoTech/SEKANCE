@@ -1,218 +1,196 @@
-import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getQueryFn } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAdminAuth } from "../hooks/useAdminAuth";
-import { BarChart3, DollarSign, Globe, User, Users, MoveUpRight, Newspaper, Clock, RefreshCcw } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Loader2, Users, Globe, Newspaper, TrendingUp } from "lucide-react";
+import { format } from "date-fns";
+import { tr } from "date-fns/locale";
+import { getQueryFn } from "../../lib/queryClient";
+
+// Transaction type
+type Transaction = {
+  id: number;
+  type: string;
+  countryCode: string;
+  timestamp: string | Date;
+  userId: number;
+  shares: string;
+  price: string;
+  leverage: number | null;
+  total: string;
+  username?: string;
+};
 
 export default function AdminDashboardPage() {
-  const { adminUser } = useAdminAuth();
-  
-  // Fetch stats for the dashboard
-  const { data: stats = {}, isLoading: isLoadingStats } = useQuery({
-    queryKey: ["/api/admin/stats"],
+  // Fetch dashboard stats
+  const { 
+    data: stats,
+    isLoading: isLoadingStats,
+    error: statsError 
+  } = useQuery({
+    queryKey: ["/api/admin/dashboard/stats"],
     queryFn: getQueryFn(),
   });
-  
+
   // Fetch recent transactions
-  const { data: recentTransactions = [], isLoading: isLoadingTransactions } = useQuery({
-    queryKey: ["/api/admin/transactions/recent"],
+  const { 
+    data: transactions,
+    isLoading: isLoadingTransactions,
+    error: transactionsError 
+  } = useQuery({
+    queryKey: ["/api/admin/dashboard/recent-transactions"],
     queryFn: getQueryFn(),
   });
-  
+
+  // Check if there's any error
+  const hasError = statsError || transactionsError;
+
+  // Card components for dashboard stats
+  const StatCard = ({ 
+    title, 
+    value, 
+    icon, 
+    isLoading 
+  }: { 
+    title: string; 
+    value: string | number; 
+    icon: React.ReactNode;
+    isLoading: boolean;
+  }) => (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        {icon}
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="h-10 flex items-center">
+            <Loader2 className="h-4 w-4 animate-spin" />
+          </div>
+        ) : (
+          <div className="text-2xl font-bold">{value}</div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">
-            Last updated: {new Date().toLocaleTimeString()}
-          </span>
-          <button className="p-2 hover:bg-muted rounded-full">
-            <RefreshCcw className="h-4 w-4" />
-          </button>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <p className="text-muted-foreground">
+          Platformun genel performansına genel bakış
+        </p>
+      </div>
+
+      {hasError && (
+        <div className="bg-destructive/15 p-4 rounded-md">
+          <p className="text-destructive font-medium">
+            Veri yükleme hatası! Lütfen daha sonra tekrar deneyin.
+          </p>
         </div>
-      </div>
-      
-      <p className="text-muted-foreground">
-        Welcome back, <span className="font-semibold">{adminUser?.username}</span>! Here's what's happening today.
-      </p>
-      
-      {/* Statistics Cards */}
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard 
-          title="Total Users" 
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Toplam Kullanıcı"
           value={stats?.userCount || 0}
-          icon={Users}
-          description="Total registered users"
-          delta={5}
+          icon={<Users className="h-4 w-4 text-muted-foreground" />}
           isLoading={isLoadingStats}
         />
-        
-        <StatCard 
-          title="Total Countries" 
-          value={stats?.countryCount || 193}
-          icon={Globe}
-          description="Countries available for trading"
+        <StatCard
+          title="Listelenen Ülkeler"
+          value={stats?.countryCount || 0}
+          icon={<Globe className="h-4 w-4 text-muted-foreground" />}
           isLoading={isLoadingStats}
         />
-        
-        <StatCard 
-          title="Transaction Volume" 
-          value={stats?.transactionVolume || "$0"}
-          icon={DollarSign}
-          description="Total volume traded"
-          delta={12.5}
+        <StatCard
+          title="İşlem Hacmi"
+          value={`$${parseFloat(stats?.transactionVolume || "0").toFixed(2)}`}
+          icon={<TrendingUp className="h-4 w-4 text-muted-foreground" />}
           isLoading={isLoadingStats}
         />
-        
-        <StatCard 
-          title="News Articles" 
+        <StatCard
+          title="Haber İçeriği"
           value={stats?.newsCount || 0}
-          icon={Newspaper}
-          description="Total news articles analyzed"
-          delta={8}
+          icon={<Newspaper className="h-4 w-4 text-muted-foreground" />}
           isLoading={isLoadingStats}
         />
       </div>
-      
-      {/* Tabs for different sections */}
-      <Tabs defaultValue="overview" className="space-y-4">
+
+      <Tabs defaultValue="transactions">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="transactions">Recent Transactions</TabsTrigger>
-          <TabsTrigger value="news">Latest News</TabsTrigger>
+          <TabsTrigger value="transactions">Son İşlemler</TabsTrigger>
         </TabsList>
-        
-        <TabsContent value="overview" className="space-y-4">
-          <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg font-medium">Performance Overview</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-80 flex items-center justify-center bg-muted/20 rounded-md">
-                  <BarChart3 className="h-10 w-10 text-muted" />
-                  <p className="ml-2 text-muted-foreground">Chart will be displayed here</p>
+        <TabsContent value="transactions" className="p-0 pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Son İşlemler</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoadingTransactions ? (
+                <div className="flex items-center justify-center h-48">
+                  <Loader2 className="h-6 w-6 animate-spin" />
                 </div>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg font-medium">Recent Activity</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {isLoadingTransactions ? (
-                    <div className="space-y-2">
-                      {Array(5).fill(0).map((_, i) => (
-                        <div key={i} className="h-14 bg-muted/20 animate-pulse rounded-md" />
+              ) : (
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>İşlem ID</TableHead>
+                        <TableHead>Tür</TableHead>
+                        <TableHead>Ülke</TableHead>
+                        <TableHead>Pay</TableHead>
+                        <TableHead>Fiyat</TableHead>
+                        <TableHead>Toplam</TableHead>
+                        <TableHead>Tarih</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {transactions && transactions.slice(0, 10).map((transaction: Transaction) => (
+                        <TableRow key={transaction.id}>
+                          <TableCell>#{transaction.id}</TableCell>
+                          <TableCell className={
+                            transaction.type === "buy" 
+                              ? "text-green-600 font-medium" 
+                              : "text-red-600 font-medium"
+                          }>
+                            {transaction.type === "buy" ? "Alış" : "Satış"}
+                          </TableCell>
+                          <TableCell>{transaction.countryCode}</TableCell>
+                          <TableCell>{transaction.shares}</TableCell>
+                          <TableCell>${transaction.price}</TableCell>
+                          <TableCell>${transaction.total}</TableCell>
+                          <TableCell>
+                            {transaction.timestamp instanceof Date 
+                              ? format(transaction.timestamp, "dd MMM yyyy, HH:mm", { locale: tr }) 
+                              : format(new Date(transaction.timestamp), "dd MMM yyyy, HH:mm", { locale: tr })
+                            }
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {(recentTransactions || []).slice(0, 5).map((tx: any, i: number) => (
-                        <div key={i} className="flex items-center gap-4 p-2 hover:bg-muted/20 rounded-md">
-                          <div className="h-10 w-10 bg-primary/10 rounded-full flex items-center justify-center">
-                            {tx.type === 'buy' ? (
-                              <MoveUpRight className="h-5 w-5 text-green-500" />
-                            ) : (
-                              <MoveUpRight className="h-5 w-5 text-red-500 transform rotate-90" />
-                            )}
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex justify-between">
-                              <p className="font-medium">{tx.countryCode}</p>
-                              <p className={tx.type === 'buy' ? "text-green-500" : "text-red-500"}>
-                                {tx.type === 'buy' ? '+' : '-'}{tx.total}
-                              </p>
-                            </div>
-                            <div className="flex justify-between">
-                              <p className="text-sm text-muted-foreground">User #{tx.userId}</p>
-                              <p className="text-sm text-muted-foreground">
-                                {new Date(tx.timestamp).toLocaleTimeString()}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                      
-                      {!recentTransactions?.length && (
-                        <div className="text-center py-8 text-muted-foreground">
-                          No recent transactions found
-                        </div>
+                      {!transactions || transactions.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center h-24">
+                            Henüz işlem bulunmuyor
+                          </TableCell>
+                        </TableRow>
                       )}
-                    </div>
-                  )}
+                    </TableBody>
+                  </Table>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-        
-        <TabsContent value="transactions">
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent Transactions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                Full transaction list will be implemented here
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="news">
-          <Card>
-            <CardHeader>
-              <CardTitle>Latest News</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                News list and management will be implemented here
-              </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-type StatCardProps = {
-  title: string;
-  value: number | string;
-  icon: React.ElementType;
-  description: string;
-  delta?: number;
-  isLoading?: boolean;
-};
-
-function StatCard({ title, value, icon: Icon, description, delta, isLoading }: StatCardProps) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <div className="h-8 w-24 bg-muted/20 rounded-md animate-pulse" />
-        ) : (
-          <>
-            <div className="text-2xl font-bold">{value}</div>
-            <p className="text-xs text-muted-foreground">{description}</p>
-            {delta && (
-              <div className={`text-xs mt-1 ${delta > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                {delta > 0 ? '+' : ''}{delta}% from last month
-              </div>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
   );
 }
