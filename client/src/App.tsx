@@ -25,6 +25,9 @@ import ProfilePage from "@/pages/profile-page";
 import RadioPage from "@/pages/radio-page";
 import NotFound from "@/pages/not-found";
 
+// Admin
+import AdminRouter from "./admin/AdminRouter";
+
 function Router() {
   return (
     <Switch>
@@ -38,6 +41,7 @@ function Router() {
       <Route path="/bonus" component={BonusPage} />
       <Route path="/affiliate" component={AffiliatePage} />
       <Route path="/profile" component={ProfilePage} />
+      <Route path="/admin/*" component={AdminRouter} />
       <Route component={NotFound} />
     </Switch>
   );

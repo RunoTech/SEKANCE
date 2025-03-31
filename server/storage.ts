@@ -59,6 +59,18 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   generateReferralCode(userId: number): Promise<string>;
   updateUser(userId: number, updates: Partial<User>): Promise<User | undefined>;
+  updateUserAdminRole(userId: number, role: string): Promise<User | undefined>;
+  getUsers(page?: number, limit?: number): Promise<User[]>;
+  getUserCount(): Promise<number>;
+  
+  // Admin operations
+  getNews(page?: number, limit?: number): Promise<NewsItem[]>;
+  createNews(news: InsertNewsItem): Promise<NewsItem>;
+  updateNews(id: number, updates: Partial<NewsItem>): Promise<NewsItem | undefined>;
+  deleteNews(id: number): Promise<boolean>;
+  getRecentTransactions(limit?: number): Promise<Transaction[]>;
+  getTransactionCount(): Promise<number>;
+  getTotalTransactionVolume(): Promise<string>;
   
   // KYC operations
   submitKyc(kycData: InsertKycInfo): Promise<KycInfo>;
@@ -203,6 +215,8 @@ export class MemStorage implements IStorage {
       isKycVerified: false,
       walletBalance: "1000",
       referralCode,
+      isAdmin: false,
+      adminRole: null,
       createdAt: now
     };
     this.usersMap.set(id, user);
@@ -229,6 +243,78 @@ export class MemStorage implements IStorage {
     return Array.from(this.usersMap.values()).find(
       (user) => user.referralCode === referralCode
     );
+  }
+  
+  // Admin user operations
+  async updateUserAdminRole(userId: number, role: string): Promise<User | undefined> {
+    const user = await this.getUser(userId);
+    if (user) {
+      user.isAdmin = true;
+      user.adminRole = role;
+      this.usersMap.set(userId, user);
+      return user;
+    }
+    return undefined;
+  }
+  
+  async getUsers(page: number = 1, limit: number = 20): Promise<User[]> {
+    const users = Array.from(this.usersMap.values());
+    const start = (page - 1) * limit;
+    const end = start + limit;
+    return users.slice(start, end);
+  }
+  
+  async getUserCount(): Promise<number> {
+    return this.usersMap.size;
+  }
+  
+  // Admin news operations
+  async getNews(page: number = 1, limit: number = 20): Promise<NewsItem[]> {
+    const news = Array.from(this.newsMap.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    const start = (page - 1) * limit;
+    const end = start + limit;
+    return news.slice(start, end);
+  }
+  
+  async createNews(news: InsertNewsItem): Promise<NewsItem> {
+    return this.addNewsItem(news);
+  }
+  
+  async updateNews(id: number, updates: Partial<NewsItem>): Promise<NewsItem | undefined> {
+    const newsItem = this.newsMap.get(id);
+    if (newsItem) {
+      const updatedNews = { ...newsItem, ...updates };
+      this.newsMap.set(id, updatedNews);
+      return updatedNews;
+    }
+    return undefined;
+  }
+  
+  async deleteNews(id: number): Promise<boolean> {
+    const exists = this.newsMap.has(id);
+    if (exists) {
+      this.newsMap.delete(id);
+      return true;
+    }
+    return false;
+  }
+  
+  // Admin transaction operations
+  async getRecentTransactions(limit: number = 10): Promise<Transaction[]> {
+    return Array.from(this.transactionsMap.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, limit);
+  }
+  
+  async getTransactionCount(): Promise<number> {
+    return this.transactionsMap.size;
+  }
+  
+  async getTotalTransactionVolume(): Promise<string> {
+    const total = Array.from(this.transactionsMap.values())
+      .reduce((sum, transaction) => sum + parseFloat(transaction.total), 0);
+    return total.toString();
   }
 
   // KYC operations

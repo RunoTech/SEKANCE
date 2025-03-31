@@ -2,6 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
+import { setupAdminAuth } from "./admin-auth";
+import { registerAdminRoutes } from "./admin-routes";
 import { countries, featuredCountries, newsFeed } from "@shared/countries";
 import { scheduleNewsFeedUpdates } from "./rss-feed";
 import { 
@@ -121,6 +123,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   // Set up authentication routes
   setupAuth(app);
+  
+  // Set up admin authentication routes
+  setupAdminAuth(app);
+  
+  // Register admin API routes
+  registerAdminRoutes(app);
 
   // Initialize country data
   await initializeCountryData();

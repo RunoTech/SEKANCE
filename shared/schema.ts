@@ -16,6 +16,8 @@ export const users = mysqlTable("users", {
   referralCode: varchar("referral_code", { length: 255 }).unique(),
   referredBy: int("referred_by").references(() => users.id),
   lastBonusClaimDate: timestamp("last_bonus_claim_date"),
+  isAdmin: boolean("is_admin").default(false),
+  adminRole: varchar("admin_role", { length: 50 }),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
