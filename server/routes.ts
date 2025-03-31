@@ -20,6 +20,48 @@ import {
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth setup - kullanıcılar için oturum ve kimlik doğrulama
+  setupAuth(app);
+  
+  // Admin auth setup - admin kullanıcıları için kimlik doğrulama
+  setupAdminAuth(app);
+  
+  // Admin rotalarını kaydet
+  registerAdminRoutes(app);
+  
+  // Admin kullanıcısını oluşturmak için basit endpoint
+  app.post("/create-admin", async (req, res) => {
+    try {
+      // Eğer daha önce admin oluşturulduysa engelle
+      const existingAdmin = await storage.getUserByUsername("admin");
+      if (existingAdmin) {
+        return res.status(400).json({ message: "Admin user already exists" });
+      }
+      
+      // Yeni admin kullanıcısı oluştur
+      const adminUser = await storage.createUser({
+        username: "admin",
+        password: "admin123", // Gerçek bir uygulamada daha güvenli olmalı
+        email: "admin@sekance.com",
+        fullName: "Sekance Admin",
+        isAdmin: true,
+        adminRole: "SuperAdmin",
+        isKycVerified: true,
+        walletBalance: "1000.00",
+        referralCode: "ADMIN"
+      });
+      
+      res.status(201).json({ 
+        message: "Admin user created successfully", 
+        username: "admin", 
+        password: "admin123" 
+      });
+    } catch (error) {
+      console.error("Error creating admin user:", error);
+      res.status(500).json({ message: "Error creating admin user" });
+    }
+  });
+  
   // Setup API routes for site settings
   app.get("/api/site-settings", async (req, res) => {
     const settings = await storage.getSiteSettingsByCategory("general");
@@ -121,14 +163,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!success) return res.status(404).send("Social link not found");
     res.sendStatus(204);
   });
-  // Set up authentication routes
-  setupAuth(app);
-  
-  // Set up admin authentication routes
-  setupAdminAuth(app);
-  
-  // Register admin API routes
-  registerAdminRoutes(app);
+  // Removed duplicated auth code since we already set it up at the beginning of the function
 
   // FOR DEVELOPMENT ONLY: Admin creator endpoint
   app.get("/api/dev/make-admin/:username", async (req, res) => {
@@ -751,7 +786,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // WebSocket server'ı oluştur
   const httpServer = createServer(app);
+  
+  // Admin API yollarını kaydettikten sonra HTTP sunucusunu döndür
   return httpServer;
 }
 
