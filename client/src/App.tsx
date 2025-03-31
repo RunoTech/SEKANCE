@@ -41,7 +41,9 @@ function Router() {
       <Route path="/bonus" component={BonusPage} />
       <Route path="/affiliate" component={AffiliatePage} />
       <Route path="/profile" component={ProfilePage} />
-      <Route path="/admin/*" component={AdminRouter} />
+      <Route path="/admin/*">
+        <AdminRouter />
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

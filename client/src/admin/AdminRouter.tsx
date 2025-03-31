@@ -36,7 +36,9 @@ export default function AdminRouter() {
     <AdminAuthProvider>
       <Switch>
         {/* Public routes */}
-        <Route path="/admin/login" component={AdminLoginPage} />
+        <Route path="/admin/login">
+          <AdminLoginPage />
+        </Route>
         
         {/* Protected routes */}
         <Route path="/admin">
@@ -48,8 +50,8 @@ export default function AdminRouter() {
           <AdminProtectedRoute component={AdminDashboardPage} />
         </Route>
         
-        {/* Redirect to dashboard by default */}
-        <Route path="/admin/*">
+        {/* Fallback route */}
+        <Route>
           <Redirect to="/admin" />
         </Route>
       </Switch>

@@ -54,6 +54,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const loginMutation = useMutation({
     mutationFn: async (credentials: AdminLoginCredentials) => {
       const res = await apiRequest("POST", "/api/admin/login", credentials);
+      if (!res.ok) {
+        throw new Error("Giriş bilgileri hatalı");
+      }
       return await res.json();
     },
     onSuccess: (user: AdminUser) => {
