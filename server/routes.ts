@@ -130,6 +130,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register admin API routes
   registerAdminRoutes(app);
 
+  // FOR DEVELOPMENT ONLY: Admin creator endpoint
+  app.get("/api/dev/make-admin/:username", async (req, res) => {
+    try {
+      const username = req.params.username;
+      if (!username) {
+        return res.status(400).json({ message: "Username is required" });
+      }
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      const updated = await storage.updateUserAdminRole(user.id, true, "SuperAdmin");
+      if (!updated) {
+        return res.status(500).json({ message: "Failed to update user role" });
+      }
+      
+      return res.status(200).json({ message: `${username} is now an admin with SuperAdmin role` });
+    } catch (error) {
+      console.error("Error making admin:", error);
+      return res.status(500).json({ message: "Server error", error: String(error) });
+    }
+  });
+  
   // Initialize country data
   await initializeCountryData();
   

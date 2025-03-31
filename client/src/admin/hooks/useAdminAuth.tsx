@@ -42,7 +42,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     error,
     isLoading,
   } = useQuery<AdminUser | null>({
-    queryKey: ["/api/admin/user"],
+    queryKey: ["/api/admin/me"],
     queryFn: getQueryFn({ on401: "returnNull" }),
   });
   
@@ -53,7 +53,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       return await res.json();
     },
     onSuccess: (adminUser: AdminUser) => {
-      queryClient.setQueryData(["/api/admin/user"], adminUser);
+      queryClient.setQueryData(["/api/admin/me"], adminUser);
       toast({
         title: "Login successful",
         description: `Welcome back, ${adminUser.username}!`,
@@ -74,7 +74,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       await apiRequest("POST", "/api/admin/logout");
     },
     onSuccess: () => {
-      queryClient.setQueryData(["/api/admin/user"], null);
+      queryClient.setQueryData(["/api/admin/me"], null);
       toast({
         title: "Logged out",
         description: "You have been successfully logged out.",

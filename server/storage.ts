@@ -59,7 +59,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   generateReferralCode(userId: number): Promise<string>;
   updateUser(userId: number, updates: Partial<User>): Promise<User | undefined>;
-  updateUserAdminRole(userId: number, role: string): Promise<User | undefined>;
+  updateUserAdminRole(userId: number, isAdmin: boolean, role: string): Promise<User | undefined>;
   getUsers(page?: number, limit?: number): Promise<User[]>;
   getUserCount(): Promise<number>;
   
@@ -246,10 +246,10 @@ export class MemStorage implements IStorage {
   }
   
   // Admin user operations
-  async updateUserAdminRole(userId: number, role: string): Promise<User | undefined> {
+  async updateUserAdminRole(userId: number, isAdmin: boolean, role: string): Promise<User | undefined> {
     const user = await this.getUser(userId);
     if (user) {
-      user.isAdmin = true;
+      user.isAdmin = isAdmin;
       user.adminRole = role;
       this.usersMap.set(userId, user);
       return user;
