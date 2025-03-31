@@ -93,13 +93,13 @@ export function setupAdminAuth(app: Express) {
   app.put("/api/admin/role/:id", hasRole("SuperAdmin"), async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
-      const { role } = req.body;
+      const { role, isAdmin = true } = req.body;
       
       if (!userId || !role) {
         return res.status(400).json({ message: "User ID and role required" });
       }
       
-      const user = await storage.updateUserAdminRole(userId, role);
+      const user = await storage.updateUserAdminRole(userId, isAdmin, role);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
@@ -109,7 +109,7 @@ export function setupAdminAuth(app: Express) {
       return res.json(userInfo);
     } catch (error) {
       console.error("Update admin role error:", error);
-      return res.status(500).json({ message: "Server error", error: error.message });
+      return res.status(500).json({ message: "Server error", error: String(error) });
     }
   });
   

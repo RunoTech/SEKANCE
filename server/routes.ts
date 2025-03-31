@@ -155,6 +155,134 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // FOR DEVELOPMENT ONLY: Admin creator endpoint with direct creation
+  app.get("/api/dev/create-admin", async (req, res) => {
+    try {
+      // Check if admin already exists
+      const existingAdmin = await storage.getUserByUsername("adminuser");
+      if (existingAdmin) {
+        // Update the existing user to be admin if not already
+        if (!existingAdmin.isAdmin) {
+          await storage.updateUserAdminRole(existingAdmin.id, true, "SuperAdmin");
+          console.log(`Existing user ${existingAdmin.username} updated to be admin`);
+        }
+        
+        return res.status(200).json({ 
+          message: "Admin user already exists and has admin privileges", 
+          username: "adminuser", 
+          password: "Admin123!",
+          adminUrl: "/admin"
+        });
+      }
+      
+      // Create a new admin user
+      const hashedPassword = await (async (password) => {
+        const salt = require('crypto').randomBytes(16).toString("hex");
+        const buf = await require('util').promisify(require('crypto').scrypt)(password, salt, 64);
+        return `${buf.toString("hex")}.${salt}`;
+      })("Admin123!");
+      
+      const adminData = {
+        username: "adminuser",
+        email: "admin@sekance.com",
+        password: hashedPassword,
+        fullName: "Admin User",
+        isAdmin: true,
+        adminRole: "SuperAdmin"
+      };
+      
+      const adminUser = await storage.createUser(adminData);
+      console.log(`New admin user created: ${adminUser.username}`);
+      
+      return res.status(201).json({ 
+        message: "Admin user created successfully", 
+        username: "adminuser", 
+        password: "Admin123!",
+        adminUrl: "/admin"
+      });
+    } catch (error) {
+      console.error("Error creating admin:", error);
+      return res.status(500).json({ message: "Server error", error: String(error) });
+    }
+  });
+  
+  // Create admin and directly render response
+  app.get("/create-admin", async (req, res) => {
+    try {
+      // Check if admin already exists
+      const existingAdmin = await storage.getUserByUsername("adminuser");
+      let message = '';
+      
+      if (existingAdmin) {
+        // Update the existing user to be admin if not already
+        if (!existingAdmin.isAdmin) {
+          await storage.updateUserAdminRole(existingAdmin.id, true, "SuperAdmin");
+          message = `Existing user adminuser is now an admin with SuperAdmin role`;
+        } else {
+          message = `User adminuser is already an admin`;
+        }
+      } else {
+        // Create a new admin user
+        const hashedPassword = await (async (password) => {
+          const salt = require('crypto').randomBytes(16).toString("hex");
+          const buf = await require('util').promisify(require('crypto').scrypt)(password, salt, 64);
+          return `${buf.toString("hex")}.${salt}`;
+        })("Admin123!");
+        
+        const adminData = {
+          username: "adminuser",
+          email: "admin@sekance.com",
+          password: hashedPassword,
+          fullName: "Admin User",
+          isAdmin: true,
+          adminRole: "SuperAdmin"
+        };
+        
+        const adminUser = await storage.createUser(adminData);
+        message = `New admin user created: ${adminUser.username}`;
+      }
+      
+      // Return a simple HTML page with instructions
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Admin Created</title>
+          <style>
+            body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.6; }
+            h1 { color: #333; }
+            .success { color: #4caf50; font-weight: bold; }
+            .info { background: #f5f5f5; padding: 15px; border-radius: 5px; margin: 15px 0; }
+            .button { 
+              display: inline-block; 
+              background: #4caf50; 
+              color: white; 
+              padding: 10px 20px; 
+              text-decoration: none; 
+              border-radius: 5px;
+              margin-top: 15px;
+            }
+          </style>
+        </head>
+        <body>
+          <h1>Admin User Created</h1>
+          <p class="success">${message}</p>
+          <div class="info">
+            <p><strong>Username:</strong> adminuser</p>
+            <p><strong>Password:</strong> Admin123!</p>
+            <p><strong>Role:</strong> SuperAdmin</p>
+          </div>
+          <p>You can now login to the admin panel using these credentials.</p>
+          <a href="/admin" class="button">Go to Admin Panel</a>
+        </body>
+        </html>
+      `);
+    } catch (error) {
+      console.error("Error creating admin:", error);
+      res.status(500).send(`Error creating admin: ${error.message}`);
+    }
+  });
+  
   // Initialize country data
   await initializeCountryData();
   
