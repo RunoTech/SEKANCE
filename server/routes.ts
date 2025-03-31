@@ -210,10 +210,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Create a new admin user
+      // Create a new admin user using proper ESM imports
       const hashedPassword = await (async (password) => {
-        const salt = require('crypto').randomBytes(16).toString("hex");
-        const buf = await require('util').promisify(require('crypto').scrypt)(password, salt, 64);
+        const crypto = await import('crypto');
+        const util = await import('util');
+        const salt = crypto.randomBytes(16).toString("hex");
+        const buf = await util.promisify(crypto.scrypt)(password, salt, 64);
         return `${buf.toString("hex")}.${salt}`;
       })("Admin123!");
       
@@ -257,10 +259,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message = `User adminuser is already an admin`;
         }
       } else {
-        // Create a new admin user
+        // Create a new admin user using proper ESM imports
         const hashedPassword = await (async (password) => {
-          const salt = require('crypto').randomBytes(16).toString("hex");
-          const buf = await require('util').promisify(require('crypto').scrypt)(password, salt, 64);
+          const crypto = await import('crypto');
+          const util = await import('util');
+          const salt = crypto.randomBytes(16).toString("hex");
+          const buf = await util.promisify(crypto.scrypt)(password, salt, 64);
           return `${buf.toString("hex")}.${salt}`;
         })("Admin123!");
         
