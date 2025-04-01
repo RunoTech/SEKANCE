@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import AdminLayout from "./components/layout/AdminLayout";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
+import DatabaseManagementPage from "./pages/DatabaseManagementPage";
 
 // Protected route component
 function AdminProtectedRoute({ component: Component, ...rest }: any) {
@@ -48,6 +49,10 @@ export default function AdminRouter() {
         {/* Add more admin routes here */}
         <Route path="/admin/dashboard">
           <AdminProtectedRoute component={AdminDashboardPage} />
+        </Route>
+        
+        <Route path="/admin/database">
+          <AdminProtectedRoute component={DatabaseManagementPage} />
         </Route>
         
         {/* Fallback route */}

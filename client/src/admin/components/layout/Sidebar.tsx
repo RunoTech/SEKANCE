@@ -6,6 +6,7 @@ import {
   Newspaper,
   BarChart3,
   Settings,
+  Database,
   ChevronDown,
   ChevronRight
 } from "lucide-react";
@@ -130,6 +131,15 @@ export default function Sidebar() {
                 href="/admin/settings"
                 icon={<Settings className="h-4 w-4" />}
                 isActive={location.startsWith("/admin/settings")}
+              />
+            )}
+            
+            {hasPermission('super_admin') && (
+              <SidebarItem
+                title="Veritabanı"
+                href="/admin/database"
+                icon={<Database className="h-4 w-4" />}
+                isActive={location.startsWith("/admin/database")}
               />
             )}
           </div>
